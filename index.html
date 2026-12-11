@@ -1122,7 +1122,11 @@
 
             const dateSel = document.getElementById('b-date');
             dateSel.innerHTML = '<option value="">-- เลือกวันที่เปิดให้จอง --</option>';
+            const todayStr = getFutureDateStr(0);
             Object.keys(globalData.schedules).sort().forEach(dStr => {
+                if (dStr < todayStr) return;
+                const availableSlots = getValidSlotsForDate(dStr);
+                if (availableSlots.length === 0) return;
                 const opt = document.createElement('option');
                 opt.value = dStr; opt.textContent = formatThaiDate(dStr);
                 dateSel.appendChild(opt);
@@ -1179,22 +1183,41 @@
             const found = (globalData.students || []).find(s => String(s.studentId).trim() === code);
             if (found) {
                 document.getElementById('b-name').value = `${found.prefix}${found.firstName} ${found.lastName}`.trim();
-                const roomSel = document.getElementById('b-room');
+                const roomSelect = document.getElementById('b-room');
                 if (found.grade) {
-                    const hasOpt = Array.from(roomSel.options).some(o => o.value === found.grade);
-                    if (!hasOpt) {
+                    const exists = Array.from(roomSelect.options).some(opt => opt.value === found.grade);
+                    if (!exists) {
                         const opt = document.createElement('option');
-                        opt.value = found.grade; opt.textContent = found.grade;
-                        roomSel.appendChild(opt);
+                        opt.value = found.grade;
+                        opt.textContent = found.grade;
+                        roomSelect.appendChild(opt);
                     }
-                    roomSel.value = found.grade;
+                    roomSelect.value = found.grade;
                 }
                 statusEl.className = 'text-[11px] self-center text-emerald-600 font-bold pr-1';
-                statusEl.innerText = '✓ พบข้อมูล';
+                statusEl.innerText = '✓ พบข้อมูลแล้ว';
             } else {
                 statusEl.className = 'text-[11px] self-center text-slate-400 pr-1';
                 statusEl.innerText = 'ไม่พบรหัส';
             }
+        }
+
+        function getValidSlotsForDate(dateVal) {
+            const allSlots = globalData.schedules[dateVal] || [];
+            const now = new Date();
+            const todayStr = getFutureDateStr(0);
+
+            if (dateVal < todayStr) return [];
+            if (dateVal > todayStr) return allSlots;
+
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            return allSlots.filter(slot => {
+                const startPart = String(slot || '').split('-')[0].trim();
+                const [h, m] = startPart.split(':').map(Number);
+                if (isNaN(h) || isNaN(m)) return true;
+                const slotStartMinutes = h * 60 + m;
+                return slotStartMinutes > currentMinutes;
+            });
         }
 
         function onBookingDateChange() {
@@ -1208,13 +1231,13 @@
                 return;
             }
 
-            const allSlots = globalData.schedules[dateVal] || [];
+            const allSlots = getValidSlotsForDate(dateVal);
             const bookedSlots = globalData.bookings
                 .filter(b => b.date === dateVal && b.status !== 'cancelled' && b.status !== 'rejected')
                 .map(b => String(b.timeSlot || '').trim());
 
             if (allSlots.length === 0) {
-                container.innerHTML = '<span class="text-rose-500 font-semibold">ไม่มีช่วงเวลาเปิดรับจองในวันนี้</span>';
+                container.innerHTML = '<span class="text-rose-500 font-semibold">ไม่มีช่วงเวลาเปิดรับจองที่เหลืออยู่ในวันนี้</span>';
                 return;
             }
 
@@ -2097,186 +2120,30 @@
         function renderAdminSchedulesPreview() {
             const container = document.getElementById('admin-schedules-preview');
             container.innerHTML = '';
+            const todayStr = getFutureDateStr(0);
+            let hasAny = false;
+
             Object.keys(globalData.schedules).sort().forEach(dStr => {
+                if (dStr < todayStr) return;
+                const validSlots = getValidSlotsForDate(dStr);
+                if (validSlots.length === 0) return;
+
+                hasAny = true;
                 let html = `<div class="border border-purple-100 rounded-3xl overflow-hidden bg-white shadow-sm">
                     <div class="bg-gradient-to-r from-pink-400 to-sky-400 px-4 py-3 font-bold text-white flex justify-between items-center text-sm">
                         <span>📅 ${formatThaiDate(dStr)}</span>
                         <button onclick="clearDateSchedule('${dStr}')" class="text-white/90 hover:text-white text-xs underline">ลบทั้งวัน</button>
                     </div>
                     <div class="p-4 flex flex-wrap gap-2 bg-pink-50/20 min-h-[90px]">`;
-                globalData.schedules[dStr].forEach(time => {
+                validSlots.forEach(time => {
                     html += `<span class="bg-white text-purple-700 text-xs px-3 py-1.5 rounded-full border border-purple-200 shadow-sm flex items-center font-bold">${time} <button onclick="removeSlot('${dStr}', '${time}')" class="ml-1.5 text-slate-400 hover:text-rose-500 font-extrabold">×</button></span>`;
                 });
                 html += `</div></div>`;
                 container.innerHTML += html;
             });
-        }
 
-        function removeSlot(date, time) {
-            globalData.schedules[date] = globalData.schedules[date].filter(t => t !== time);
-            if (globalData.schedules[date].length === 0) delete globalData.schedules[date];
-            renderAdminSchedulesPreview();
-        }
-
-        function clearDateSchedule(date) {
-            delete globalData.schedules[date];
-            renderAdminSchedulesPreview();
-        }
-
-        async function saveAllSchedules() {
-            await callBackend('updateSchedules', { schedules: globalData.schedules });
-            await loadInitialData();
-            showSuccessAlert('บันทึกตารางเวลาเปิดจองทั้งหมดเรียบร้อยแล้ว');
-        }
-
-        function exportBookingsCSV() {
-            const statusThai = { completed: 'มาตามนัด', no_show: 'ไม่มาตามนัด (ผิดนัด)', approved: 'ยืนยันแล้ว', pending: 'รออนุมัติ', rejected: 'ปฏิเสธ' };
-            let csvContent = "\uFEFFรหัสคิว,ชื่อ-นามสกุล,ห้อง,เลขที่,อีเมล,เบอร์โทร,หัวข้อปรึกษา,วันที่,เวลา,สถานที่นัดพบ,สถานะ,บันทึกผล/สาเหตุผิดนัด\n";
-            globalData.bookings.forEach(b => {
-                const p = formatPhoneDisplay(b.phone);
-                csvContent += `"${b.id}","${b.name}","${b.room}","${b.number || ''}","${b.email || ''}","${p}","${b.topic}","${b.date}","${b.timeSlot}","${b.location || ''}","${statusThai[b.status] || b.status}","${(b.note || '').replace(/"/g, '""')}"\n`;
-            });
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.setAttribute('href', url);
-            a.setAttribute('download', `report_room1204_${getFutureDateStr(0)}.csv`);
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        }
-
-        // ==========================================
-        // 8. ระบบรายงานรูปแบบ A4 สำหรับพิมพ์ส่งหัวหน้างาน
-        // ==========================================
-        function renderA4Report() {
-            const roomFilter = document.getElementById('rep-filter-room')?.value || 'all';
-            const statusFilter = document.getElementById('rep-filter-status')?.value || 'all';
-            const startDate = document.getElementById('rep-date-start')?.value || '';
-            const endDate = document.getElementById('rep-date-end')?.value || '';
-
-            let list = [...globalData.bookings];
-            if (roomFilter !== 'all') {
-                list = list.filter(b => b.room === roomFilter);
-            }
-            if (statusFilter !== 'all') {
-                list = list.filter(b => b.status === statusFilter);
-            }
-            if (startDate) {
-                list = list.filter(b => b.date >= startDate);
-            }
-            if (endDate) {
-                list = list.filter(b => b.date <= endDate);
-            }
-
-            const rangeEl = document.getElementById('rep-subtitle-range');
-            if (rangeEl) {
-                const roomLabel = roomFilter !== 'all' ? `ชั้น/ห้อง: ${roomFilter} • ` : 'ทุกห้องเรียน • ';
-                if (startDate && endDate) {
-                    rangeEl.innerText = `${roomLabel}ประจำวันที่ ${formatThaiDate(startDate)} ถึง ${formatThaiDate(endDate)}`;
-                } else if (startDate) {
-                    rangeEl.innerText = `${roomLabel}ตั้งแต่วันที่ ${formatThaiDate(startDate)} เป็นต้นไป`;
-                } else if (endDate) {
-                    rangeEl.innerText = `${roomLabel}ข้อมูลถึงวันที่ ${formatThaiDate(endDate)}`;
-                } else {
-                    rangeEl.innerText = `${roomLabel}ข้อมูลสรุปทั้งหมด (พิมพ์เมื่อวันที่ ${formatThaiDate(getFutureDateStr(0))})`;
-                }
-            }
-
-            document.getElementById('rep-sum-total').innerText = list.length;
-            document.getElementById('rep-sum-completed').innerText = list.filter(b => b.status === 'completed').length;
-            if (document.getElementById('rep-sum-noshow')) document.getElementById('rep-sum-noshow').innerText = list.filter(b => b.status === 'no_show').length;
-            document.getElementById('rep-sum-approved').innerText = list.filter(b => b.status === 'approved').length;
-            document.getElementById('rep-sum-pending').innerText = list.filter(b => b.status === 'pending').length;
-
-            const tbody = document.getElementById('rep-table-body');
-            if (!tbody) return;
-
-            if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="border border-slate-400 px-4 py-6 text-center text-slate-500">ไม่มีข้อมูลการนัดหมายตามเงื่อนไขที่เลือก</td></tr>`;
-                return;
-            }
-
-            const statusLabels = {
-                completed: 'มาตามนัด',
-                no_show: 'ผิดนัด',
-                approved: 'อนุมัติแล้ว',
-                pending: 'รออนุมัติ',
-                rejected: 'ปฏิเสธ'
-            };
-
-            let rowsHtml = '';
-            list.forEach((b, index) => {
-                rowsHtml += `
-                    <tr>
-                        <td class="border border-slate-400 px-2 py-2 text-center align-top">${index + 1}</td>
-                        <td class="border border-slate-400 px-2.5 py-2 align-top">
-                            <div class="font-bold">${formatThaiDate(b.date)}</div>
-                            <div class="text-[11px] text-slate-600">${b.timeSlot} น.</div>
-                        </td>
-                        <td class="border border-slate-400 px-2.5 py-2 align-top">
-                            <div class="font-bold">${b.name}</div>
-                            <div class="text-[11px] text-slate-600">ชั้น ${b.room} เลขที่ ${b.number || '-'}</div>
-                        </td>
-                        <td class="border border-slate-400 px-2.5 py-2 align-top">
-                            <div>${b.topic}</div>
-                            ${b.location ? `<div class="text-[11px] text-slate-600 font-semibold">สถานที่: ${b.location}</div>` : ''}
-                        </td>
-                        <td class="border border-slate-400 px-2.5 py-2 align-top">${b.note || '-'}</td>
-                        <td class="border border-slate-400 px-2 py-2 text-center align-top font-semibold">${statusLabels[b.status] || b.status}</td>
-                    </tr>
-                `;
-            });
-            tbody.innerHTML = rowsHtml;
-        }
-
-        function printA4Report() {
-            document.body.classList.remove('printing-slip');
-            document.body.classList.add('printing-report');
-            window.print();
-        }
-
-        // ==========================================
-        // 9. ระบบตั้งค่าระบบ & สำรองข้อมูล
-        // ==========================================
-        function loadSystemSettingsFields() {
-            const urlInput = document.getElementById('sys-script-url');
-            const sheetInput = document.getElementById('sys-sheet-id');
-            const calEmailInput = document.getElementById('sys-calendar-email');
-            const calInviteInput = document.getElementById('sys-calendar-invite');
-            if (urlInput) urlInput.value = getScriptUrl();
-            if (sheetInput) sheetInput.value = getSheetId();
-            if (calEmailInput) calEmailInput.value = getCalendarEmail();
-            if (calInviteInput) calInviteInput.checked = getCalendarInvite();
-        }
-
-        function saveCalendarSettings() {
-            const calEmail = document.getElementById('sys-calendar-email').value.trim();
-            const invite = document.getElementById('sys-calendar-invite').checked;
-            if (calEmail) localStorage.setItem(STORAGE_KEY_CAL_EMAIL, calEmail);
-            else localStorage.removeItem(STORAGE_KEY_CAL_EMAIL);
-            localStorage.setItem(STORAGE_KEY_CAL_INVITE, String(invite));
-            showSuccessAlert(calEmail ? `บันทึกอีเมลปฏิทิน (${calEmail}) เรียบร้อยแล้ว` : 'บันทึกการตั้งค่าปฏิทิน (ใช้ปฏิทินหลัก) เรียบร้อยแล้ว');
-        }
-
-        function toggleCalendarGuide() {
-            const guide = document.getElementById('calendar-setup-guide');
-            if (guide) guide.classList.toggle('hidden');
-        }
-
-        async function runAutoInstallAndMigrate() {
-            const btn = document.getElementById('btn-auto-migrate');
-            if (btn) { btn.disabled = true; btn.innerText = '⏳ กำลังติดตั้งและอัปเดต...'; }
-            try {
-                const res = await callBackend('autoInstallOrUpdate');
-                if (btn) { btn.disabled = false; btn.innerText = '🚀 ติดตั้ง / อัปเดตฐานข้อมูลทันที'; }
-                if (res && res.status === 'success') {
-                    await loadInitialData();
-                    showSuccessAlert(res.message || 'ติดตั้งและอัปเดตโครงสร้างฐานข้อมูลเรียบร้อยแล้ว');
-                } else {
-                    showDialog('เกิดข้อผิดพลาด', res?.message || 'ไม่สามารถอัปเดตฐานข้อมูลได้');
-                }
-            } catch (err) {
-                if (btn) { btn.disabled = false; btn.innerText = '🚀 ติดตั้ง / อัปเดตฐานข้อมูลทันที'; }
-                showDialog('เกิดข้อผิดพลาด', err.message);
+            if (!hasAny) {
+                container.innerHTML = `<div class="col-span-full text-center py-10 bg-pink-50/30 rounded-3xl border border-pink-100 text-slate-400 text-sm">ไม่มีตารางเวลาเปิดจองที่ยังไม่ถึงกำหนด</div>`;
             }
         }
 
