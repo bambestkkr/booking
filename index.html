@@ -72,7 +72,7 @@
             <span id="conn-status-text" class="truncate max-w-[230px] sm:max-w-none">เชื่อมต่อ Google Sheets จริงแล้ว</span>
         </div>
         <div class="flex items-center space-x-2">
-            <span id="db-version-badge" class="bg-purple-100 text-purple-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">DB v2.2</span>
+            <span id="db-version-badge" class="bg-purple-100 text-purple-700 text-[10px] font-extrabold px-2 py-0.5 rounded-full">DB v2.3</span>
             <button id="btn-install-pwa" onclick="installPWA()" class="hidden bg-gradient-to-r from-pink-400 to-purple-400 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">
                 📲 ติดตั้งลงหน้าจอ
             </button>
@@ -601,7 +601,7 @@
                         <div id="admin-schedules-preview" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
                     </div>
 
-                    <!-- Admin: System Settings & Backup/Restore/Delete -->
+                    <!-- Admin: System Settings & Schema Migration & Backup/Restore/Delete -->
                     <div id="adm-content-system" class="hidden space-y-8">
                         <div class="bg-gradient-to-r from-emerald-50/80 via-teal-50/70 to-sky-50/80 p-6 rounded-3xl border border-emerald-200/80 space-y-4">
                             <div class="flex flex-wrap justify-between items-center gap-4">
@@ -610,17 +610,18 @@
                                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                     </div>
                                     <div>
-                                        <div class="flex items-center space-x-2">
-                                            <h4 class="font-extrabold text-slate-800 text-base">ติดตั้ง & อัปเดตโครงสร้างฐานข้อมูลอัตโนมัติ</h4>
-                                            <span id="sys-schema-version" class="bg-emerald-100 text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">Schema v2.2</span>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h4 class="font-extrabold text-slate-800 text-base">อัปเกรดโครงสร้างฐานข้อมูล (Schema Migration 5 ขั้นตอน)</h4>
+                                            <span id="sys-schema-version" class="bg-emerald-100 text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">DB: v2.3 (ล่าสุด)</span>
                                         </div>
-                                        <p class="text-xs text-slate-600 mt-0.5">สั่งสร้างชีตที่ขาดหาย เพิ่มคอลัมน์ใหม่ และอัปเกรดฐานข้อมูล Google Sheets โดยข้อมูลเดิมไม่สูญหาย</p>
+                                        <p class="text-xs text-slate-600 mt-0.5">สำรองข้อมูลลง Google Drive อัตโนมัติ ➔ ตรวจเวอร์ชันใน ScriptProperties ➔ สร้างชีตใหม่ ➔ เติมคอลัมน์พร้อมค่าเริ่มต้น ➔ อัปเดต Dropdown</p>
                                     </div>
                                 </div>
                                 <button type="button" onclick="runAutoInstallAndMigrate()" id="btn-auto-migrate" class="w-full sm:w-auto bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white px-6 py-3 rounded-full text-xs font-extrabold shadow-md shadow-emerald-100 transition-all">
-                                    🚀 ติดตั้ง / อัปเดตฐานข้อมูลทันที
+                                    🔄 อัปเกรดโครงสร้างฐานข้อมูล (Schema Migration)
                                 </button>
                             </div>
+                            <div id="migration-result-box" class="hidden bg-white/95 rounded-2xl p-4 border border-emerald-200 text-xs text-slate-700 space-y-1.5 shadow-inner"></div>
                         </div>
 
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -643,8 +644,9 @@
                                     <input type="text" id="sys-sheet-id" placeholder="เช่น 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" class="w-full rounded-2xl border border-purple-200 px-4 py-2.5 text-sm bg-white outline-none focus:border-purple-400 font-mono" />
                                     <p class="text-[11px] text-slate-400 mt-1">* ระบบฝังค่าเริ่มต้นไว้ให้แล้ว สามารถแก้ไขเปลี่ยนไฟล์ชีตใหม่ได้ทันที</p>
                                 </div>
-                                <div class="pt-2 flex justify-end">
-                                    <button onclick="saveSystemConnection()" class="bg-gradient-to-r from-sky-400 to-purple-400 hover:from-sky-500 hover:to-purple-500 text-white px-6 py-2.5 rounded-full text-xs font-bold shadow-md transition-all">บันทึกการเชื่อมโยง</button>
+                                <div class="pt-2 flex justify-end gap-2">
+                                    <button type="button" onclick="resetDefaultConnection()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-4 py-2.5 rounded-full text-xs font-bold transition-all">คืนค่าเริ่มต้น</button>
+                                    <button type="button" onclick="saveSystemConnection()" class="bg-gradient-to-r from-sky-400 to-purple-400 hover:from-sky-500 hover:to-purple-500 text-white px-6 py-2.5 rounded-full text-xs font-bold shadow-md transition-all">บันทึกการเชื่อมโยง</button>
                                 </div>
                             </div>
 
@@ -738,15 +740,26 @@
                                 </div>
                                 <div>
                                     <h4 class="font-extrabold text-slate-800">ระบบสำรองข้อมูลและจัดการฐานข้อมูล (Database Management)</h4>
-                                    <p class="text-xs text-slate-500">สำรองข้อมูลเป็นไฟล์ JSON, กู้คืนข้อมูลจากไฟล์ หรือล้างข้อมูลรายการจอง</p>
+                                    <p class="text-xs text-slate-500">สำรองข้อมูลลง Google Drive / ไฟล์ JSON, กู้คืนข้อมูล หรือล้างข้อมูลรายการจอง</p>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <div class="bg-white/90 p-5 rounded-2xl border border-indigo-100 flex flex-col justify-between space-y-4">
+                                    <div>
+                                        <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold mb-2">Drive Backup</span>
+                                        <h5 class="font-bold text-slate-800 text-sm">สำรองไฟล์ชีตลง Drive</h5>
+                                        <p class="text-xs text-slate-500 mt-1">สร้างสำเนาไฟล์ Google Sheets ทั้งชุดเก็บไว้ใน Google Drive ทันที</p>
+                                    </div>
+                                    <button type="button" onclick="triggerDriveBackupNow()" class="w-full bg-gradient-to-r from-indigo-400 to-purple-500 hover:from-indigo-500 hover:to-purple-600 text-white py-2.5 px-4 rounded-full text-xs font-bold shadow-sm transition-all">
+                                        ☁️ สำรองลง Google Drive
+                                    </button>
+                                </div>
+
                                 <div class="bg-white/90 p-5 rounded-2xl border border-sky-100 flex flex-col justify-between space-y-4">
                                     <div>
-                                        <span class="inline-block px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-extrabold mb-2">Backup ข้อมูล</span>
+                                        <span class="inline-block px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-extrabold mb-2">JSON Backup</span>
                                         <h5 class="font-bold text-slate-800 text-sm">ส่งออกไฟล์สำรองข้อมูล</h5>
-                                        <p class="text-xs text-slate-500 mt-1">ดาวน์โหลดข้อมูลการจอง ตารางเวลา หัวข้อ และห้องเรียนทั้งหมดเก็บไว้ในเครื่อง (.json)</p>
+                                        <p class="text-xs text-slate-500 mt-1">ดาวน์โหลดข้อมูลทั้งหมดเก็บไว้ในเครื่อง (.json)</p>
                                     </div>
                                     <button onclick="backupDatabase()" class="w-full bg-gradient-to-r from-sky-400 to-blue-400 hover:from-sky-500 hover:to-blue-500 text-white py-2.5 px-4 rounded-full text-xs font-bold shadow-sm transition-all">
                                         ดาวน์โหลด Backup (.json)
@@ -757,7 +770,7 @@
                                     <div>
                                         <span class="inline-block px-3 py-1 rounded-full bg-teal-100 text-teal-700 text-xs font-extrabold mb-2">Restore ข้อมูล</span>
                                         <h5 class="font-bold text-slate-800 text-sm">กู้คืนข้อมูลจากไฟล์สำรอง</h5>
-                                        <p class="text-xs text-slate-500 mt-1">เลือกไฟล์ .json ที่เคยสำรองไว้เพื่อนำข้อมูลทั้งหมดกลับเข้าสู่ระบบ</p>
+                                        <p class="text-xs text-slate-500 mt-1">เลือกไฟล์ .json ที่เคยสำรองไว้เพื่อนำข้อมูลกลับเข้าสู่ระบบ</p>
                                     </div>
                                     <label class="w-full text-center cursor-pointer bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-500 hover:to-emerald-500 text-white py-2.5 px-4 rounded-full text-xs font-bold shadow-sm transition-all block">
                                         <span>เลือกไฟล์ Restore (.json)</span>
@@ -769,7 +782,7 @@
                                     <div>
                                         <span class="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold mb-2">Delete ฐานข้อมูล</span>
                                         <h5 class="font-bold text-slate-800 text-sm">ล้างข้อมูลการจองทั้งหมด</h5>
-                                        <p class="text-xs text-slate-500 mt-1">ลบรายการจองคิวและประวัติการให้คำปรึกษาทั้งหมด (ควร Backup ก่อนดำเนินการ)</p>
+                                        <p class="text-xs text-slate-500 mt-1">ลบรายการจองคิวและประวัติทั้งหมด (ควร Backup ก่อนดำเนินการ)</p>
                                     </div>
                                     <button onclick="confirmDeleteDatabase()" class="w-full bg-gradient-to-r from-rose-400 to-pink-500 hover:from-rose-500 hover:to-pink-600 text-white py-2.5 px-4 rounded-full text-xs font-bold shadow-sm transition-all">
                                         ลบข้อมูลในฐานข้อมูล
@@ -853,7 +866,7 @@
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-pink-100">
             <div class="bg-gradient-to-r from-pink-400 to-purple-400 px-6 py-4 text-white"><h3 id="dialog-title" class="font-bold text-lg">แจ้งเตือน</h3></div>
             <div class="p-6 space-y-4">
-                <p id="dialog-message" class="text-slate-700 text-base"></p>
+                <p id="dialog-message" class="text-slate-700 text-base whitespace-pre-line"></p>
                 <div id="dialog-buttons" class="flex justify-end space-x-3 pt-4 border-t border-pink-100"></div>
             </div>
         </div>
@@ -998,6 +1011,7 @@
                     else if (action === 'saveStudents') runner.saveStudents(payload.students, payload.mode, sheetId);
                     else if (action === 'deleteStudent') runner.deleteStudent(payload.studentId, sheetId);
                     else if (action === 'autoInstallOrUpdate') runner.autoInstallOrUpdateDatabase(sheetId);
+                    else if (action === 'backupSpreadsheetNow') runner.backupSpreadsheetNow(sheetId);
                     else if (action === 'restoreAll') runner.restoreAllData(payload.data, sheetId);
                     else if (action === 'deleteDatabase') runner.deleteBookingsDatabase(sheetId);
                 });
@@ -1061,8 +1075,17 @@
                     if (res.schemaVersion) {
                         const badge = document.getElementById('db-version-badge');
                         const sysBadge = document.getElementById('sys-schema-version');
+                        const latestVer = res.latestSchemaVersion || res.schemaVersion;
+                        const isLatest = String(res.schemaVersion) === String(latestVer);
                         if (badge) badge.innerText = `DB v${res.schemaVersion}`;
-                        if (sysBadge) sysBadge.innerText = `Schema v${res.schemaVersion}`;
+                        if (sysBadge) {
+                            sysBadge.innerText = isLatest
+                                ? `DB: v${res.schemaVersion} (เวอร์ชันล่าสุด)`
+                                : `DB: v${res.schemaVersion} ➔ พร้อมอัปเกรดเป็น v${latestVer}`;
+                            sysBadge.className = isLatest
+                                ? 'bg-emerald-100 text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full'
+                                : 'bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full animate-pulse';
+                        }
                     }
                     initApp();
                 } else {
@@ -2145,6 +2168,191 @@
             if (!hasAny) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 bg-pink-50/30 rounded-3xl border border-pink-100 text-slate-400 text-sm">ไม่มีตารางเวลาเปิดจองที่ยังไม่ถึงกำหนด</div>`;
             }
+        }
+
+        function removeSlot(dateStr, timeStr) {
+            if (!globalData.schedules[dateStr]) return;
+            globalData.schedules[dateStr] = globalData.schedules[dateStr].filter(t => t !== timeStr);
+            if (globalData.schedules[dateStr].length === 0) {
+                delete globalData.schedules[dateStr];
+            }
+            renderAdminSchedulesPreview();
+        }
+
+        function clearDateSchedule(dateStr) {
+            showDialog("ยืนยันการลบตารางเวลา", `ต้องการลบช่วงเวลาทั้งหมดของวันที่ ${formatThaiDate(dateStr)} ใช่หรือไม่?`, () => {
+                delete globalData.schedules[dateStr];
+                renderAdminSchedulesPreview();
+            });
+        }
+
+        async function saveAllSchedules() {
+            await callBackend('updateSchedules', { schedules: globalData.schedules });
+            await loadInitialData();
+            showSuccessAlert('บันทึกตารางเวลาเปิดจองทั้งหมดเรียบร้อยแล้ว');
+        }
+
+        // ==========================================
+        // 8. รายงาน A4 สำหรับผู้บริหาร / หัวหน้างาน
+        // ==========================================
+        function renderA4Report() {
+            const tbody = document.getElementById('rep-table-body');
+            if (!tbody) return;
+
+            const roomFilter = document.getElementById('rep-filter-room')?.value || 'all';
+            const statusFilter = document.getElementById('rep-filter-status')?.value || 'all';
+            const startDate = document.getElementById('rep-date-start')?.value || '';
+            const endDate = document.getElementById('rep-date-end')?.value || '';
+
+            let filtered = [...(globalData.bookings || [])];
+            if (roomFilter !== 'all') filtered = filtered.filter(b => b.room === roomFilter);
+            if (statusFilter !== 'all') filtered = filtered.filter(b => b.status === statusFilter);
+            if (startDate) filtered = filtered.filter(b => b.date >= startDate);
+            if (endDate) filtered = filtered.filter(b => b.date <= endDate);
+
+            const subEl = document.getElementById('rep-subtitle-range');
+            if (subEl) {
+                const roomLabel = roomFilter === 'all' ? 'ทุกห้องเรียน' : `ห้อง ${roomFilter}`;
+                const rangeLabel = (startDate || endDate)
+                    ? `ช่วงวันที่ ${startDate ? formatThaiDate(startDate) : 'เริ่มต้น'} ถึง ${endDate ? formatThaiDate(endDate) : 'ปัจจุบัน'}`
+                    : 'ข้อมูลทั้งหมด';
+                subEl.innerText = `${roomLabel} • ${rangeLabel} • พิมพ์เมื่อ ${formatThaiDate(getFutureDateStr(0))}`;
+            }
+
+            document.getElementById('rep-sum-total').innerText = filtered.length;
+            document.getElementById('rep-sum-completed').innerText = filtered.filter(b => b.status === 'completed').length;
+            document.getElementById('rep-sum-noshow').innerText = filtered.filter(b => b.status === 'no_show').length;
+            document.getElementById('rep-sum-approved').innerText = filtered.filter(b => b.status === 'approved').length;
+            document.getElementById('rep-sum-pending').innerText = filtered.filter(b => b.status === 'pending').length;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="border border-slate-400 px-3 py-6 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>`;
+                return;
+            }
+
+            const statusLabels = {
+                pending: 'รอพิจารณา',
+                approved: 'ยืนยันนัด',
+                completed: 'มาตามนัด',
+                no_show: 'ผิดนัด',
+                rejected: 'ปฏิเสธ'
+            };
+
+            tbody.innerHTML = '';
+            filtered.forEach((b, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="border border-slate-400 px-2 py-2 text-center">${idx + 1}</td>
+                    <td class="border border-slate-400 px-2 py-2"><div>${formatThaiDate(b.date)}</div><div class="text-[11px] text-slate-600">${b.timeSlot} น.</div></td>
+                    <td class="border border-slate-400 px-2 py-2"><strong>${b.name}</strong><div class="text-[11px] text-slate-600">${b.room} เลขที่ ${b.number || '-'}</div></td>
+                    <td class="border border-slate-400 px-2 py-2">${b.topic}</td>
+                    <td class="border border-slate-400 px-2 py-2">${b.note || '-'}</td>
+                    <td class="border border-slate-400 px-2 py-2 text-center font-bold">${statusLabels[b.status] || b.status}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function printA4Report() {
+            document.body.classList.remove('printing-slip');
+            document.body.classList.add('printing-report');
+            window.print();
+        }
+
+        // ==========================================
+        // 9. การตั้งค่าระบบ ปฏิทิน Schema Migration และสำรองข้อมูล
+        // ==========================================
+        function loadSystemSettingsFields() {
+            const urlInput = document.getElementById('sys-script-url');
+            const sheetInput = document.getElementById('sys-sheet-id');
+            const calEmailInput = document.getElementById('sys-calendar-email');
+            const calInviteChk = document.getElementById('sys-calendar-invite');
+
+            if (urlInput) urlInput.value = getScriptUrl();
+            if (sheetInput) sheetInput.value = getSheetId();
+            if (calEmailInput) calEmailInput.value = getCalendarEmail();
+            if (calInviteChk) calInviteChk.checked = getCalendarInvite();
+        }
+
+        function resetDefaultConnection() {
+            localStorage.removeItem(STORAGE_KEY_URL);
+            localStorage.removeItem(STORAGE_KEY_SHEET_ID);
+            loadSystemSettingsFields();
+            updateConnectionBanner();
+            loadInitialData();
+            showSuccessAlert('คืนค่าการเชื่อมโยงเริ่มต้นเรียบร้อยแล้ว');
+        }
+
+        function saveCalendarSettings() {
+            const email = document.getElementById('sys-calendar-email').value.trim();
+            const invite = document.getElementById('sys-calendar-invite').checked;
+            localStorage.setItem(STORAGE_KEY_CAL_EMAIL, email);
+            localStorage.setItem(STORAGE_KEY_CAL_INVITE, String(invite));
+            showSuccessAlert('บันทึกการตั้งค่า Google Calendar เรียบร้อยแล้ว');
+        }
+
+        function toggleCalendarGuide() {
+            const el = document.getElementById('calendar-setup-guide');
+            if (el) el.classList.toggle('hidden');
+        }
+
+        async function runAutoInstallAndMigrate() {
+            const btn = document.getElementById('btn-auto-migrate');
+            const logBox = document.getElementById('migration-result-box');
+            if (btn) { btn.disabled = true; btn.innerText = 'กำลังสำรองข้อมูลและอัปเกรดโครงสร้าง...'; }
+            try {
+                const res = await callBackend('autoInstallOrUpdate');
+                if (btn) { btn.disabled = false; btn.innerText = '🔄 อัปเกรดโครงสร้างฐานข้อมูล (Schema Migration)'; }
+                if (res && res.status === 'success') {
+                    await loadInitialData();
+                    if (logBox && Array.isArray(res.steps)) {
+                        logBox.innerHTML = `<p class="font-extrabold text-emerald-700 mb-1">✅ สรุปผลการอัปเกรดโครงสร้างฐานข้อมูล 5 ขั้นตอน (${res.previousVersion || 'v1.0'} ➔ v${res.schemaVersion}):</p>` +
+                            res.steps.map(s => `<p class="pl-2">• ${s}</p>`).join('') +
+                            (res.backupUrl ? `<p class="pt-1 font-bold text-indigo-600">📁 ไฟล์สำรองอัตโนมัติใน Google Drive: <a href="${res.backupUrl}" target="_blank" class="underline">${res.backupName || 'เปิดดูไฟล์สำรอง'}</a></p>` : '');
+                        logBox.classList.remove('hidden');
+                    }
+                    showSuccessAlert(res.message || 'อัปเกรดโครงสร้างฐานข้อมูล 5 ขั้นตอนเรียบร้อยแล้ว');
+                } else {
+                    showDialog('เกิดข้อผิดพลาด', (res && res.message) || 'ไม่สามารถอัปเดตฐานข้อมูลได้');
+                }
+            } catch (err) {
+                if (btn) { btn.disabled = false; btn.innerText = '🔄 อัปเกรดโครงสร้างฐานข้อมูล (Schema Migration)'; }
+                showDialog('เกิดข้อผิดพลาด', err.message);
+            }
+        }
+
+        async function triggerDriveBackupNow() {
+            try {
+                showSuccessAlert('กำลังสร้างไฟล์สำรองข้อมูลบน Google Drive...');
+                const res = await callBackend('backupSpreadsheetNow');
+                if (res && res.status === 'success') {
+                    showDialog('สำรองข้อมูลลง Google Drive สำเร็จ', `ชื่อไฟล์สำรอง: ${res.backupName}\nบันทึกไว้ใน Google Drive ของคุณเรียบร้อยแล้ว`);
+                } else {
+                    showDialog('สำรองข้อมูลไม่สำเร็จ', (res && res.message) || 'กรุณาตรวจสอบสิทธิ์ Google Drive ใน Apps Script');
+                }
+            } catch (err) {
+                showDialog('เกิดข้อผิดพลาด', err.message);
+            }
+        }
+
+        function exportBookingsCSV() {
+            const headers = ['รหัสคิว', 'ชื่อ-นามสกุล', 'ห้อง', 'เลขที่', 'อีเมล', 'เบอร์โทร', 'หัวข้อปรึกษา', 'วันที่', 'ช่วงเวลา', 'สถานที่', 'สถานะ', 'บันทึกผล'];
+            const rows = (globalData.bookings || []).map(b => [
+                b.id, b.name, b.room, b.number, b.email,
+                formatPhoneDisplay(b.phone), b.topic, b.date, b.timeSlot,
+                b.location || '', b.status, (b.note || '').replace(/\r?\n/g, ' ')
+            ]);
+            const csvContent = '\uFEFF' + [headers, ...rows]
+                .map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `report_room1204_${getFutureDateStr(0)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
         }
 
         function saveSystemConnection() {
